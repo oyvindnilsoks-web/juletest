@@ -19,6 +19,12 @@ og hver testside viser bare statistikk for sin egen type.
 2. Legg til en rad i `tavla_juletest_type` (i `supabase/schema.sql`) og kjør SQL-en.
 3. Legg maskoten i `public/maskot/<type>.webp` (+ `-192.png`, `-512.png`, `-maskert.png`) og lag `public/<type>.webmanifest`.
 
+## Vert og passord
+
+Verten velger selv navn og passord når testen startes (passordet lagres som bcrypt). Med navnet og passordet
+finner verten igjen sine egne tester under «Tidligere tester», og med koden og passordet kan testen åpnes igjen
+som vert fra en annen telefon. Ingen ser andres tester.
+
 ## Personvern
 
 Fornavn og karakterer lagres i Supabase (EU) og slettes etter 90 dager uten bruk. Navnet på det som smakes

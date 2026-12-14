@@ -29,7 +29,7 @@ export const opprettTest = (navn: string, passord: string, type: string) =>
 export const bliMed = (kode: string, navn: string, fortsett = false) =>
   rpc<Svar & { id: number; token: string; navn?: string }>('tavla_brus_bli_med', { p_kode: kode, p_navn: navn, p_fortsett: fortsett })
 
-/** Åpne en tidligere test som vert (del 2), også fra en annen telefon. Krever startpassordet. */
+/** Åpne en tidligere test som vert (del 2), også fra en annen telefon. Krever passordet verten valgte. */
 export const taOver = (kode: string, navn: string, passord: string) =>
   rpc<Svar & { kode: string; vert: string; id: number; token: string; navn: string }>('tavla_brus_ta_over', { p_kode: kode, p_navn: navn, p_passord: passord })
 
@@ -45,9 +45,9 @@ export interface TidligereTest {
   type?: string
 }
 
-/** Alle tester de siste 90 dagene, for den som kan startpassordet (ingen kode trengs). */
-export const tidligereTester = (passord: string, type: string | null) =>
-  rpc<Svar & { tester?: TidligereTest[] }>('tavla_brus_tidligere', { p_passord: passord, p_type: type })
+/** Vertens egne tester de siste 90 dagene, med navnet og passordet verten valgte (ingen kode trengs). */
+export const tidligereTester = (navn: string, passord: string, type: string | null) =>
+  rpc<Svar & { tester?: TidligereTest[] }>('tavla_brus_tidligere', { p_navn: navn, p_passord: passord, p_type: type })
 
 export interface Statistikk extends Svar {
   type: string | null

@@ -43,7 +43,9 @@ export const KORT: CSSProperties = {
 
 const feiltekster = (): Record<string, string> => ({
   navn: 'Skriv inn et navn først.',
-  passord: 'Feil passord. Spør Øyvind om passordet for å starte en test.',
+  passord: 'Feil kode eller passord.',
+  passord_kort: 'Velg et passord på minst 4 tegn.',
+  ingen_tester: 'Fant ingen tester med det navnet og passordet.',
   navn_tatt: 'Det navnet er tatt. Legg til en initial, f.eks. «Anne B».',
   ukjent: `Fant ingen ${U().tittel.toLowerCase()} med den koden. Den kan være utløpt (slettes etter 90 dager).`,
   fullt: 'Testen er full.',
@@ -211,6 +213,7 @@ function Start() {
   async function opprett() {
     const n = rensNavn(navn)
     if (!n) return setFeil(feilmelding('navn'))
+    if (passord.length < 4) return setFeil(feilmelding('passord_kort'))
     setJobber(true)
     setFeil('')
     try {
@@ -237,7 +240,7 @@ function Start() {
 
       <section style={KORT}>
         <h2 style={h2}>🎅 Start en ny test</h2>
-        <p style={dempet}>Du blir vert: du viser QR-koden, serverer {U().alle} og stemmer selv også. Det trengs passord for å starte.</p>
+        <p style={dempet}>Du blir vert: du viser QR-koden, serverer {U().alle} og stemmer selv også. Velg ditt eget passord. Med navnet og passordet finner du testen igjen senere.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -246,7 +249,7 @@ function Start() {
           style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}
         >
           <input value={navn} onChange={(e) => setNavn(e.target.value)} placeholder="Navnet ditt" maxLength={20} aria-label="Navnet ditt" style={felt} />
-          <input value={passord} onChange={(e) => setPassord(e.target.value)} placeholder="Passord" type="password" aria-label="Passord" autoComplete="current-password" style={{ ...felt, flex: '1 1 140px' }} />
+          <input value={passord} onChange={(e) => setPassord(e.target.value)} placeholder="Velg passord" type="password" aria-label="Velg et passord" autoComplete="new-password" minLength={4} style={{ ...felt, flex: '1 1 140px' }} />
           <button type="submit" disabled={jobber} style={knapp(GULL, '#3a2500')}>
             {jobber ? 'Starter …' : `Start ${U().tittel.toLowerCase()}`}
           </button>
@@ -310,8 +313,9 @@ function Start() {
   )
 }
 
-/** Tidligere tester med bare passordet: se resultatet eller åpne testen igjen som vert (del 2). */
+/** Vertens tidligere tester (navn + eget passord): se resultatet eller åpne testen igjen som vert (del 2). */
 function TidligereTester() {
+  const [navn, setNavn] = useState('')
   const [passord, setPassord] = useState('')
   const [liste, setListe] = useState<api.TidligereTest[] | null>(null)
   const [feil, setFeil] = useState('')
@@ -323,7 +327,7 @@ function TidligereTester() {
     setJobber(true)
     setFeil('')
     try {
-      const s = await api.tidligereTester(passord, U().type)
+      const s = await api.tidligereTester(navn, passord, U().type)
       if (!s.ok) return setFeil(feilmelding(s.feil))
       setListe(s.tester ?? [])
     } catch {
@@ -334,7 +338,7 @@ function TidligereTester() {
   }
 
   async function apneSomVert(t: api.TidligereTest) {
-    const n = rensNavn(t.vert ?? '') || 'Vert'
+    const n = rensNavn(navn) || rensNavn(t.vert ?? '') || 'Vert'
     setApner(t.kode)
     setFeil('')
     try {
@@ -354,7 +358,7 @@ function TidligereTester() {
   return (
     <section style={KORT}>
       <h2 style={h2}>🔁 Tidligere tester og resultater</h2>
-      <p style={dempet}>Skriv passordet, så ser du alle testene. Du trenger ikke koden. Se resultatet, eller åpne testen igjen som vert og fortsett der dere slapp (del 2). Alt som er smakt og alle karakterer er med videre.</p>
+      <p style={dempet}>Skriv navnet og passordet du valgte da du startet, så ser du testene dine. Du trenger ikke koden. Se resultatet, eller åpne testen igjen som vert og fortsett der dere slapp (del 2). Alt som er smakt og alle karakterer er med videre.</p>
       {liste === null ? (
         <form
           onSubmit={(e) => {
@@ -363,13 +367,14 @@ function TidligereTester() {
           }}
           style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}
         >
-          <input value={passord} onChange={(e) => setPassord(e.target.value)} placeholder="Passord" type="password" aria-label="Passord for tidligere tester" autoComplete="current-password" style={{ ...felt, flex: '1 1 160px' }} />
-          <button type="submit" disabled={jobber || !passord} style={knapp(GULL, '#3a2500')}>
-            {jobber ? 'Henter …' : 'Vis testene'}
+          <input value={navn} onChange={(e) => setNavn(e.target.value)} placeholder="Navnet ditt" maxLength={20} aria-label="Navnet ditt" autoComplete="username" style={felt} />
+          <input value={passord} onChange={(e) => setPassord(e.target.value)} placeholder="Passordet ditt" type="password" aria-label="Passordet ditt" autoComplete="current-password" style={{ ...felt, flex: '1 1 160px' }} />
+          <button type="submit" disabled={jobber || !passord || !navn.trim()} style={knapp(GULL, '#3a2500')}>
+            {jobber ? 'Henter …' : 'Vis testene mine'}
           </button>
         </form>
       ) : liste.length === 0 ? (
-        <p style={dempet}>Det finnes ingen tester de siste 90 dagene.</p>
+        <p style={dempet}>Du har ingen tester de siste 90 dagene.</p>
       ) : (
         <div style={{ display: 'grid', gap: 10 }}>
           {liste.map((t) => (
@@ -414,7 +419,7 @@ function TidligereTester() {
   )
 }
 
-/** Åpne en tidligere test som vert, også fra en ny telefon (koden + startpassordet). */
+/** Åpne en tidligere test som vert, også fra en ny telefon (koden + passordet verten valgte). */
 function TaOver({ kode: fast }: { kode?: string }) {
   const [kode, setKode] = useState(fast ?? '')
   const [navn, setNavn] = useState('')
@@ -468,7 +473,7 @@ function TaOver({ kode: fast }: { kode?: string }) {
         />
       )}
       <input value={navn} onChange={(e) => setNavn(e.target.value)} placeholder="Navnet ditt i testen" maxLength={20} aria-label="Navnet ditt i testen" style={felt} />
-      <input value={passord} onChange={(e) => setPassord(e.target.value)} placeholder="Passord" type="password" aria-label="Passord for å være vert" autoComplete="current-password" style={{ ...felt, flex: '1 1 140px' }} />
+      <input value={passord} onChange={(e) => setPassord(e.target.value)} placeholder="Vertens passord" type="password" aria-label="Passordet verten valgte" autoComplete="current-password" style={{ ...felt, flex: '1 1 140px' }} />
       <button type="submit" disabled={jobber} style={knapp(GULL, '#3a2500')}>
         {jobber ? 'Åpner …' : 'Åpne som vert'}
       </button>
@@ -479,7 +484,7 @@ function TaOver({ kode: fast }: { kode?: string }) {
   return (
     <section style={KORT}>
       <h2 style={h2}>⭐ Åpne testen igjen som vert</h2>
-      <p style={dempet}>Skriv navnet du hadde i testen og passordet. Du kan også bruke en ny telefon.</p>
+      <p style={dempet}>Skriv navnet du hadde i testen og passordet verten valgte. Du kan også bruke en ny telefon.</p>
       {skjema}
     </section>
   )
