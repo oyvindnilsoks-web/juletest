@@ -15,6 +15,10 @@ describe('katalog', () => {
     }
   })
 
+  it('navnene passer i databasen (maks 40 tegn)', () => {
+    for (const varer of Object.values(KATALOG)) for (const v of varer) expect(v.navn.length).toBeLessThanOrEqual(40)
+  })
+
   it('bilde er et produktnummer', () => {
     for (const varer of Object.values(KATALOG)) for (const v of varer) if (v.bilde) expect(v.bilde).toMatch(/^\d{8,14}$/)
   })
