@@ -4,9 +4,11 @@ Blindtest-app (React + Vite + TypeScript), statisk på Netlify (juletest.netlify
 
 - `src/utgave.ts` — utgavene (brus, øl, akevitt). Gjeldende utgave settes ved oppstart ut fra adressen (`settUtgave`), les den med `U()`.
   Konstanter på modulnivå kan ikke bruke `U()` (de evalueres før oppstart) — bruk funksjoner.
-- `src/main.tsx` + `src/features/rute.ts` — ruting på sti: `/`, `/<type>`, `/<type>/tv`, `/<type>/KODE`, `/<type>/KODE/tv`.
+- `src/main.tsx` + `src/features/rute.ts` — ruting på sti: `/`, `/statistikk`, `/<type>`, `/<type>/tv`, `/<type>/KODE`, `/<type>/KODE/tv`.
+- Forsiden og teststartsidene viser bare «Mest populære» (`MestPopulaere`). All statistikk ligger på `/statistikk` (`StatistikkSide`).
+- `src/data/katalog.ts` — sortkatalogen til «Velg fra lista» (julebrus og juleøl, med `fra` og bilde-id).
 - `src/features/` — ren logikk med `.test.ts` ved siden av. Ingen DOM/nettverk der.
-- `src/sider/` — Hjem, Test (startside + test), Tv, Finale, Statistikk. Inline style-objekter.
+- `src/sider/` — Hjem, Test (startside + test), Tv, Finale, Statistikk, StatistikkSide. Inline style-objekter.
 - `src/lib/api.ts` — rpc mot Supabase (publiserbar nøkkel er offentlig med vilje; sikkerhet = funksjoner + RLS uten policyer).
 - `supabase/schema.sql` — alle tabeller og funksjoner. Legges inn direkte i Supabase-prosjektet `ifsjiuyfblsfozmvdett`, ikke via Netlify.
 

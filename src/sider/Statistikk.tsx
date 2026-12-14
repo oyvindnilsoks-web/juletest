@@ -1,9 +1,10 @@
-// Statistikk fra avsluttede tester. Forsiden viser alle typene samlet, hver testside bare sin egen type.
+// Statistikk fra avsluttede tester. Forsiden og teststartsidene viser bare «Mest populære»;
+// alt annet ligger på egen side (/statistikk). Ingen navn på deltakere eller steder vises.
 // Tallene kommer fra et anonymt arkiv (ingen deltakernavn), se tavla_juletest_statistikk i supabase/schema.sql.
 import { useEffect, useState, type CSSProperties } from 'react'
 import { formatSnitt } from '../features/test'
 import { statistikk, type Statistikk } from '../lib/api'
-import { finnUtgave } from '../utgave'
+import { finnUtgave, UTGAVER } from '../utgave'
 
 const GULL = '#f7c843'
 
@@ -134,4 +135,50 @@ const merke: CSSProperties = {
   background: '#0b2e22',
   border: '2px solid #22684f',
   fontWeight: 700,
+}
+
+/** Kort «Mest populære»-liste for forsiden (alle typer) eller en teststartside (én type), med lenke til all statistikk. */
+export function MestPopulaere({ type, kort }: { type: string | null; kort: CSSProperties }) {
+  const typer = type ? UTGAVER.filter((u) => u.type === type) : UTGAVER
+  return (
+    <section style={kort}>
+      <h2 style={{ margin: '0 0 12px', font: '700 1.4rem/1.2 var(--font-display)' }}>🏆 Mest populære</h2>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 16 }}>
+        {typer.map((u) => (
+          <ToppTre key={u.type} type={u.type} />
+        ))}
+      </div>
+      <a href={type ? `/statistikk#${type}` : '/statistikk'} style={{ ...merke, marginTop: 16, textDecoration: 'none', color: '#fff' }}>
+        📊 Se all statistikk →
+      </a>
+    </section>
+  )
+}
+
+function ToppTre({ type }: { type: string }) {
+  const s = useStatistikk(type)
+  const u = finnUtgave(type)
+  const topp = s && s !== 'feil' ? s.topp.slice(0, 3) : []
+  return (
+    <div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
+      <h3 style={{ margin: 0, font: '700 1.05rem/1.2 var(--font-display)', color: GULL }}>
+        {u?.ikon} {u?.tittel}
+      </h3>
+      {!s ? (
+        <p style={{ margin: 0, color: 'rgba(255,253,246,.6)' }}>Henter …</p>
+      ) : topp.length === 0 ? (
+        <p style={{ margin: 0, color: 'rgba(255,253,246,.7)', fontSize: '.95rem' }}>Ingen favoritter ennå. Bli den første! ✨</p>
+      ) : (
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+          {topp.map((t, i) => (
+            <li key={t.navn} style={{ display: 'grid', gridTemplateColumns: '1.8rem minmax(0, 1fr) auto', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 12, background: '#0b2e22', border: '2px solid #1a5541' }}>
+              <span style={{ textAlign: 'center' }}>{['🥇', '🥈', '🥉'][i]}</span>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 800 }}>{t.navn}</span>
+              <span style={{ font: '700 1.05rem/1 var(--font-display)', color: GULL }}>{formatSnitt(t.snitt)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
 }

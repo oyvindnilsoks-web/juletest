@@ -37,6 +37,13 @@ revoke all on public.tavla_juletest_type from anon, authenticated;
 alter table public.tavla_brus_test add column if not exists type text not null default 'brus'
   references public.tavla_juletest_type (type);
 
+-- Verten velger selv navn og passord når testen startes. Med dem finner verten igjen sine egne tester
+-- (tavla_brus_tidligere) og kan åpne dem igjen fra en annen telefon (tavla_brus_ta_over).
+-- eier = navnet med små bokstaver, eier_passord = bcrypt.
+alter table public.tavla_brus_test add column if not exists eier text;
+alter table public.tavla_brus_test add column if not exists eier_passord text;
+create index if not exists tavla_brus_test_eier on public.tavla_brus_test (eier);
+
 create table if not exists public.tavla_brus_deltaker (
   id bigint generated always as identity primary key,
   kode text not null references public.tavla_brus_test (kode) on delete cascade,
@@ -67,9 +74,8 @@ create table if not exists public.tavla_brus_stemme (
   foreign key (kode, nr) references public.tavla_brus_runde (kode, nr) on delete cascade
 );
 
--- Startpassordet (bcrypt). Settes direkte i databasen, ikke i repoet:
---   insert into public.tavla_brus_innstilling values ('startpassord', extensions.crypt('<passord>', extensions.gen_salt('bf')))
---   on conflict (nokkel) do update set verdi = excluded.verdi;
+-- Innstillinger. «startpassord» (felles passord fra før verten valgte sitt eget) brukes bare til å gi
+-- eldre tester et passord, se nederst.
 create table if not exists public.tavla_brus_innstilling (
   nokkel text primary key,
   verdi text not null
@@ -124,13 +130,11 @@ declare
   t public.tavla_brus_test%rowtype;
   d public.tavla_brus_deltaker%rowtype;
 begin
-  if not exists (select 1 from public.tavla_brus_innstilling
-                  where nokkel = 'startpassord' and verdi = crypt(coalesce(p_passord, ''), verdi)) then
-    perform pg_sleep(1); -- gjør gjetting tregt
-    return jsonb_build_object('ok', false, 'feil', 'passord');
-  end if;
   if v_navn is null then
     return jsonb_build_object('ok', false, 'feil', 'navn');
+  end if;
+  if char_length(coalesce(p_passord, '')) < 4 or char_length(p_passord) > 72 then
+    return jsonb_build_object('ok', false, 'feil', 'passord_kort');
   end if;
   if not exists (select 1 from public.tavla_juletest_type where type = coalesce(p_type, 'brus')) then
     return jsonb_build_object('ok', false, 'feil', 'type');
@@ -150,7 +154,8 @@ begin
       return jsonb_build_object('ok', false, 'feil', 'travelt');
     end if;
   end loop;
-  insert into public.tavla_brus_test (kode, type) values (ny, coalesce(p_type, 'brus')) returning * into t;
+  insert into public.tavla_brus_test (kode, type, eier, eier_passord)
+  values (ny, coalesce(p_type, 'brus'), lower(v_navn), crypt(p_passord, gen_salt('bf'))) returning * into t;
   insert into public.tavla_brus_deltaker (kode, navn) values (ny, v_navn) returning * into d;
   return jsonb_build_object('ok', true, 'kode', t.kode, 'vert', t.vert, 'id', d.id, 'token', d.token);
 end;
@@ -479,7 +484,7 @@ end;
 $$;
 grant execute on function public.tavla_brus_avslutt(text, uuid, boolean) to anon, authenticated;
 
--- Åpne en tidligere test (del 2), også fra en annen telefon: med koden og startpassordet blir man vert.
+-- Åpne en tidligere test (del 2), også fra en annen telefon: med koden og verts-passordet til testen blir man vert.
 -- Finnes navnet fra før, fortsetter man som den deltakeren; ellers legges man til. Testen forblir avsluttet
 -- til verten trykker «Åpne testen igjen».
 create or replace function public.tavla_brus_ta_over(p_kode text, p_navn text, p_passord text)
@@ -489,17 +494,13 @@ declare
   t public.tavla_brus_test%rowtype;
   d public.tavla_brus_deltaker%rowtype;
 begin
-  if not exists (select 1 from public.tavla_brus_innstilling
-                  where nokkel = 'startpassord' and verdi = crypt(coalesce(p_passord, ''), verdi)) then
-    perform pg_sleep(1);
-    return jsonb_build_object('ok', false, 'feil', 'passord');
-  end if;
   if v_navn is null then
     return jsonb_build_object('ok', false, 'feil', 'navn');
   end if;
   select * into t from public.tavla_brus_test where kode = upper(p_kode) for update;
-  if not found then
-    return jsonb_build_object('ok', false, 'feil', 'ukjent');
+  if not found or t.eier_passord is null or t.eier_passord <> crypt(coalesce(p_passord, ''), t.eier_passord) then
+    perform pg_sleep(1); -- gjør gjetting tregt
+    return jsonb_build_object('ok', false, 'feil', 'passord');
   end if;
   select * into d from public.tavla_brus_deltaker where kode = t.kode and lower(navn) = lower(v_navn);
   if found then
@@ -634,18 +635,22 @@ grant execute on function public.tavla_brus_slett_sort(text, uuid, bigint) to an
 grant execute on function public.tavla_brus_bilde(text, integer, uuid) to anon, authenticated;
 
 -- ---------------- Tidligere tester (med passordet, uten kode) ----------------
--- Verten skriver startpassordet og får en liste over testene som finnes (de siste 90 dagene),
+-- Verten skriver navnet og passordet sitt og får en liste over sine egne tester (de siste 90 dagene),
 -- med verten, antall deltakere og brus og vinneren. Fra lista kan verten se resultatet
 -- (tavlevisningen, bare lesing) eller åpne testen igjen som vert med tavla_brus_ta_over.
 -- Koder vises bare til den som kan passordet; ingen nøkler returneres.
 drop function if exists public.tavla_brus_tidligere(text);
-create or replace function public.tavla_brus_tidligere(p_passord text, p_type text default null)
+drop function if exists public.tavla_brus_tidligere(text, text);
+create or replace function public.tavla_brus_tidligere(p_navn text, p_passord text, p_type text default null)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  v_eier text := lower(public.tavla_brus_rens(p_navn, 20));
 begin
-  if not exists (select 1 from public.tavla_brus_innstilling
-                  where nokkel = 'startpassord' and verdi = crypt(coalesce(p_passord, ''), verdi)) then
+  if not exists (select 1 from public.tavla_brus_test t
+                  where t.eier = v_eier and t.eier_passord = crypt(coalesce(p_passord, ''), t.eier_passord)
+                    and t.oppdatert > now() - interval '90 days') then
     perform pg_sleep(1);
-    return jsonb_build_object('ok', false, 'feil', 'passord');
+    return jsonb_build_object('ok', false, 'feil', 'ingen_tester');
   end if;
   return jsonb_build_object('ok', true, 'tester', coalesce((
     select jsonb_agg(x order by x->>'oppdatert' desc)
@@ -671,6 +676,7 @@ begin
       ) as x
       from public.tavla_brus_test t
       where t.oppdatert > now() - interval '90 days'
+        and t.eier = v_eier and t.eier_passord = crypt(coalesce(p_passord, ''), t.eier_passord)
         and (p_type is null or t.type = p_type)
       order by t.oppdatert desc
       limit 50
@@ -678,8 +684,8 @@ begin
   ), '[]'::jsonb));
 end;
 $$;
-revoke all on function public.tavla_brus_tidligere(text, text) from public;
-grant execute on function public.tavla_brus_tidligere(text, text) to anon, authenticated;
+revoke all on function public.tavla_brus_tidligere(text, text, text) from public;
+grant execute on function public.tavla_brus_tidligere(text, text, text) to anon, authenticated;
 
 
 -- ---------------- Statistikk (hjemmesiden og hver test) ----------------
@@ -744,3 +750,9 @@ begin
   end loop;
 end;
 $$;
+
+-- Tester fra før verten valgte eget passord: eieren blir verten (første deltaker), passordet det gamle startpassordet.
+update public.tavla_brus_test t
+   set eier = lower((select d.navn from public.tavla_brus_deltaker d where d.kode = t.kode order by d.id limit 1)),
+       eier_passord = (select verdi from public.tavla_brus_innstilling where nokkel = 'startpassord')
+ where t.eier_passord is null;

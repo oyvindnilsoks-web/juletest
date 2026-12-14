@@ -1,7 +1,7 @@
-// Forsiden: velg juletest og se samlet (anonym) statistikk fra alle testene.
+// Forsiden: velg juletest og se de mest populære sortene. All statistikk ligger på /statistikk.
 import { useEffect, type CSSProperties } from 'react'
 import { UTGAVER, type Utgave } from '../utgave'
-import { Statistikkpanel } from './Statistikk'
+import { MestPopulaere } from './Statistikk'
 import { GULL, KORT, knapp, ROD, Snofall, Stil } from './Test'
 
 export default function Hjem() {
@@ -30,7 +30,7 @@ export default function Hjem() {
           ))}
         </nav>
 
-        <Statistikkpanel type={null} kort={KORT} />
+        <MestPopulaere type={null} kort={KORT} />
 
         <section style={{ ...KORT, display: 'grid', gap: 10 }}>
           <h2 style={{ margin: 0, font: '700 1.4rem/1.2 var(--font-display)' }}>🎅 Slik gjør dere</h2>
@@ -43,7 +43,7 @@ export default function Hjem() {
         </section>
 
         <p style={{ margin: 0, textAlign: 'center', fontSize: '.85rem', color: 'rgba(255,253,246,.6)' }}>
-          Fornavn og karakterer lagres i EU og slettes etter 90 dager. Statistikken over er anonym.
+          Fornavn og karakterer lagres i EU og slettes etter 90 dager. Statistikken er anonym.
         </p>
       </main>
     </div>
