@@ -26,7 +26,7 @@ import {
 import * as api from '../lib/api'
 import { fullSti, gaTil, sti, U } from '../utgave'
 import Finale from './Finale'
-import { Statistikkpanel } from './Statistikk'
+import { MestPopulaere } from './Statistikk'
 import { katalogFor, logoUrl, sokKatalog, type Katalogvare } from '../data/katalog'
 
 export const GULL = '#f7c843'
@@ -305,7 +305,7 @@ function Start() {
         </section>
       )}
       {feil && <Feil>{feil}</Feil>}
-      <Statistikkpanel type={U().type} kort={KORT} />
+      <MestPopulaere type={U().type} kort={KORT} />
       <Installer />
       <p style={{ ...dempet, textAlign: 'center', fontSize: '.85rem' }}>
         Fornavnene og karakterene lagres på en server i EU og slettes automatisk etter 90 dager uten bruk.
