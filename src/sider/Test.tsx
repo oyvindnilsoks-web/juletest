@@ -27,7 +27,7 @@ import * as api from '../lib/api'
 import { fullSti, gaTil, sti, U } from '../utgave'
 import Finale from './Finale'
 import { Statistikkpanel } from './Statistikk'
-import { katalogFor, logoUrl, type Katalogvare } from '../data/katalog'
+import { katalogFor, logoUrl, sokKatalog, type Katalogvare } from '../data/katalog'
 
 export const GULL = '#f7c843'
 export const ROD = '#e23b33'
@@ -1416,7 +1416,7 @@ function Katalogvelger({ t, plass, sorter, last }: { t: Tilstand; plass: api.Min
   const [jobber, setJobber] = useState<string | null>(null)
   const [feil, setFeil] = useState('')
   const har = new Set((sorter ?? []).map((s) => s.navn.toLowerCase()))
-  const liste = katalogFor(U().type).filter((v) => v.navn.toLowerCase().includes(sok.trim().toLowerCase()))
+  const liste = sokKatalog(katalogFor(U().type), sok)
   useEffect(() => {
     if (!apen) return
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setApen(false)
@@ -1456,7 +1456,7 @@ function Katalogvelger({ t, plass, sorter, last }: { t: Tilstand; plass: api.Min
             Ferdig
           </button>
         </div>
-        <input value={sok} onChange={(e) => setSok(e.target.value)} placeholder="Søk, f.eks. Hamar" aria-label="Søk i lista" style={{ ...felt, flex: 'none' }} />
+        <input value={sok} onChange={(e) => setSok(e.target.value)} placeholder="Søk: navn, bryggeri, butikk eller sted" aria-label="Søk i lista" style={{ ...felt, flex: 'none' }} />
         <div style={{ overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: 10, paddingBottom: 4 }}>
           {liste.map((v) => {
             const valgt = har.has(v.navn.toLowerCase())
@@ -1486,6 +1486,7 @@ function Katalogvelger({ t, plass, sorter, last }: { t: Tilstand; plass: api.Min
                   {v.bilde ? <img src={logoUrl(v.bilde)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <span style={{ fontSize: '2rem' }}>{U().ikon}</span>}
                 </span>
                 <span style={{ fontWeight: 800, fontSize: '.85rem', lineHeight: 1.15 }}>{v.navn}</span>
+                <span style={{ fontSize: '.7rem', lineHeight: 1.2, opacity: 0.7 }}>{v.fra}</span>
                 <span style={{ fontSize: '.75rem', fontWeight: 800, color: valgt ? GRONN : GULL }}>{jobber === v.navn ? 'Legger til …' : valgt ? '✓ Lagt til' : '＋ Legg til'}</span>
               </button>
             )

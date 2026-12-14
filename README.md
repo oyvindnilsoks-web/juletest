@@ -45,9 +45,10 @@ Den kan kjøres flere ganger.
 
 ## Sortkatalog
 
-`src/data/katalog.ts` har kjente julebrus- og juleølsorter (hentet fra MENY sitt utvalg, des. 2026) med
-produktnummeret til bildet. Verten trykker «📋 Velg fra lista» og legger dem inn med ett trykk; egne sorter
-legges fortsatt inn med «Legg til». Bildet hentes via `/logo/<id>` (proxy i `netlify.toml` til bilder.ngdata.no),
-krympes i nettleseren og lagres på sorten som et vanlig opplastet bilde, så det holdes skjult til testen er ferdig.
-Akevitt har ingen katalog ennå.
-
+`src/data/katalog.ts` har 143 julebrus og 89 juleøl, hentet med Firecrawl fra julebrustest.no (også lokale
+og butikkenes egne, som Coop, Rema 1000 og First Price), MENY, Oda, sesum.no (ni kjeder), Vinmonopolet og
+Ølportalens juleøltest. Hver sort har `fra` (bryggeri, butikk eller sted), som også kan søkes i.
+Verten trykker «📋 Velg fra lista» og legger dem inn med ett trykk; egne sorter legges fortsatt inn med
+«Legg til». Har sorten `bilde` (produktnummer), hentes bildet via `/logo/<id>` (proxy i `netlify.toml` til
+bilder.ngdata.no), krympes i nettleseren og lagres som et vanlig opplastet bilde, så det holdes skjult til
+testen er ferdig. Akevitt har ingen katalog ennå.
