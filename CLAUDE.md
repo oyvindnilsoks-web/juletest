@@ -14,5 +14,4 @@ Blindtest-app (React + Vite + TypeScript), statisk på Netlify (juletest.netlify
 
 - Navnet på drikken skal ikke vises for andre enn verten før testen er avsluttet (håndheves i databasen).
 - Statistikken er anonym: aldri deltakernavn i arkivtabellene eller statistikkfunksjonen.
-- Øl og akevitt merkes 18+.
 - `npm test` og `npm run build` skal være grønne før push. Jobb i branch, PR til `main`.

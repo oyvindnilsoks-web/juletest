@@ -1,6 +1,6 @@
 # Juletest
 
-Blindtest for familien i tre utgaver: **julebrus** (`/brus`), **juleøl** (`/ol`, 18+) og **juleakevitt** (`/akevitt`, 18+).
+Blindtest for familien i tre utgaver: **julebrus** (`/brus`), **juleøl** (`/ol`) og **juleakevitt** (`/akevitt`).
 Alle utgavene bruker samme server (Supabase, EU). Forsiden (`/`) viser anonym statistikk fra alle testene til sammen,
 og hver testside viser bare statistikk for sin egen type.
 

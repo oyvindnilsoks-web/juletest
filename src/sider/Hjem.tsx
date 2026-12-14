@@ -66,9 +66,6 @@ function Testkort({ u, i }: { u: Utgave; i: number }) {
   }
   return (
     <a href={`/${u.type}`} className="jb-fane jt-testkort" style={{ ...ramme, animationDelay: `${i * 0.08}s` }}>
-      {u.voksen && (
-        <span style={{ position: 'absolute', top: 14, right: 14, padding: '4px 10px', borderRadius: 999, background: ROD, boxShadow: '0 3px 0 #8f1a14', font: '700 .9rem/1 var(--font-display)' }}>18+</span>
-      )}
       <img src={`/maskot/${u.type}.webp`} alt="" style={{ width: 150, height: 150, objectFit: 'contain', filter: 'drop-shadow(0 10px 12px rgba(0,0,0,.45))' }} />
       <h2 style={{ margin: 0, font: '700 1.7rem/1.1 var(--font-display)' }}>{u.tittel}</h2>
       <p style={{ margin: 0, color: 'rgba(255,253,246,.78)' }}>{u.ingress}</p>
