@@ -27,6 +27,7 @@ import * as api from '../lib/api'
 import { fullSti, gaTil, sti, U } from '../utgave'
 import Finale from './Finale'
 import { Statistikkpanel } from './Statistikk'
+import { katalogFor, logoUrl, type Katalogvare } from '../data/katalog'
 
 export const GULL = '#f7c843'
 export const ROD = '#e23b33'
@@ -1388,8 +1389,112 @@ function BruslisteSeksjon({ t, plass }: { t: Tilstand; plass: api.MinPlass }) {
         <h2 style={h2}>{U().ikon} {U().alle[0].toUpperCase() + U().alle.slice(1)} i kveld ({sorter?.length ?? 0})</h2>
         <p style={{ ...dempet, margin: 0 }}>Skriv inn alle {U().alle} før dere starter, og ta gjerne bilde av etikettene. Bare du ser lista. Når du serverer, trykker du bare på riktig {U().en} under «Smak».</p>
       </div>
+      {katalogFor(U().type).length > 0 && <Katalogvelger t={t} plass={plass} sorter={sorter} last={last} />}
       <Brusliste t={t} plass={plass} sorter={sorter} last={last} />
     </section>
+  )
+}
+
+/** Hent produktbildet fra katalogen og gjør det om til en liten data-URL. Uten bilde hvis det feiler. */
+async function katalogBilde(id?: string): Promise<string | null> {
+  if (!id) return null
+  try {
+    const svar = await fetch(logoUrl(id))
+    if (!svar.ok) return null
+    const blob = await svar.blob()
+    if (!blob.type.startsWith('image/')) return null
+    return await api.krympBilde(new File([blob], 'logo.jpg', { type: blob.type }), 480)
+  } catch {
+    return null
+  }
+}
+
+/** «Velg fra lista»: kjente sorter med logo. Trykk for å legge til; egne kan fortsatt legges til under. */
+function Katalogvelger({ t, plass, sorter, last }: { t: Tilstand; plass: api.MinPlass; sorter: api.Sort[] | null; last: () => void }) {
+  const [apen, setApen] = useState(false)
+  const [sok, setSok] = useState('')
+  const [jobber, setJobber] = useState<string | null>(null)
+  const [feil, setFeil] = useState('')
+  const har = new Set((sorter ?? []).map((s) => s.navn.toLowerCase()))
+  const liste = katalogFor(U().type).filter((v) => v.navn.toLowerCase().includes(sok.trim().toLowerCase()))
+  useEffect(() => {
+    if (!apen) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setApen(false)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [apen])
+
+  async function velg(v: Katalogvare) {
+    if (har.has(v.navn.toLowerCase()) || jobber) return
+    setJobber(v.navn)
+    setFeil('')
+    try {
+      const bilde = await katalogBilde(v.bilde)
+      const s = await api.lagreSort(t.kode, plass.vert!, null, v.navn, bilde)
+      if (!s.ok) return setFeil(feilmelding(s.feil))
+      last()
+    } catch {
+      setFeil(feilmelding(null))
+    } finally {
+      setJobber(null)
+    }
+  }
+
+  if (!apen) {
+    return (
+      <button onClick={() => setApen(true)} style={{ ...knapp(GULL, '#3a2500'), justifySelf: 'start' }}>
+        📋 Velg fra lista ({katalogFor(U().type).length} {U().flere})
+      </button>
+    )
+  }
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Velg fra lista" onClick={() => setApen(false)} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(3,14,10,.78)', display: 'grid', placeItems: 'center', padding: 12 }}>
+      <div className="jb-pop" onClick={(e) => e.stopPropagation()} style={{ ...KORT, background: '#0f3326', width: 'min(640px, 100%)', maxHeight: 'calc(100dvh - 24px)', display: 'grid', gridTemplateRows: 'auto auto minmax(0, 1fr) auto', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <h2 style={{ ...h2, margin: 0, flex: 1 }}>📋 Velg {U().alle}</h2>
+          <button onClick={() => setApen(false)} style={knapp('rgba(255,255,255,.12)', '#fff')}>
+            Ferdig
+          </button>
+        </div>
+        <input value={sok} onChange={(e) => setSok(e.target.value)} placeholder="Søk, f.eks. Hamar" aria-label="Søk i lista" style={{ ...felt, flex: 'none' }} />
+        <div style={{ overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(118px, 1fr))', gap: 10, paddingBottom: 4 }}>
+          {liste.map((v) => {
+            const valgt = har.has(v.navn.toLowerCase())
+            return (
+              <button
+                key={v.navn}
+                onClick={() => velg(v)}
+                disabled={valgt || jobber !== null}
+                aria-pressed={valgt}
+                style={{
+                  all: 'unset',
+                  boxSizing: 'border-box',
+                  cursor: valgt ? 'default' : 'pointer',
+                  display: 'grid',
+                  justifyItems: 'center',
+                  alignContent: 'start',
+                  gap: 6,
+                  padding: 8,
+                  borderRadius: 16,
+                  textAlign: 'center',
+                  background: valgt ? 'rgba(60,196,111,.18)' : '#0b2e22',
+                  border: `2px solid ${valgt ? GRONN : '#1a5541'}`,
+                  opacity: jobber && jobber !== v.navn ? 0.6 : 1,
+                }}
+              >
+                <span style={{ width: 84, height: 84, borderRadius: 12, background: '#fff', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
+                  {v.bilde ? <img src={logoUrl(v.bilde)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : <span style={{ fontSize: '2rem' }}>{U().ikon}</span>}
+                </span>
+                <span style={{ fontWeight: 800, fontSize: '.85rem', lineHeight: 1.15 }}>{v.navn}</span>
+                <span style={{ fontSize: '.75rem', fontWeight: 800, color: valgt ? GRONN : GULL }}>{jobber === v.navn ? 'Legger til …' : valgt ? '✓ Lagt til' : '＋ Legg til'}</span>
+              </button>
+            )
+          })}
+          {liste.length === 0 && <p style={{ ...dempet, gridColumn: '1 / -1' }}>Fant ingen. Lukk lista og bruk «Legg til {U().en}» for å skrive inn din egen.</p>}
+        </div>
+        {feil ? <Feil>{feil}</Feil> : <p style={{ ...dempet, margin: 0, fontSize: '.85rem' }}>Finner du den ikke? Lukk lista og trykk «Legg til {U().en}» for å legge inn din egen.</p>}
+      </div>
+    </div>
   )
 }
 

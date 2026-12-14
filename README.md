@@ -42,3 +42,12 @@ npm run build    # tsc + vite → dist/
 
 Databasen (`supabase/schema.sql`) legges inn direkte i Supabase-prosjektet (samme som Tavla), ikke via Netlify.
 Den kan kjøres flere ganger.
+
+## Sortkatalog
+
+`src/data/katalog.ts` har kjente julebrus- og juleølsorter (hentet fra MENY sitt utvalg, des. 2026) med
+produktnummeret til bildet. Verten trykker «📋 Velg fra lista» og legger dem inn med ett trykk; egne sorter
+legges fortsatt inn med «Legg til». Bildet hentes via `/logo/<id>` (proxy i `netlify.toml` til bilder.ngdata.no),
+krympes i nettleseren og lagres på sorten som et vanlig opplastet bilde, så det holdes skjult til testen er ferdig.
+Akevitt har ingen katalog ennå.
+

@@ -11,6 +11,13 @@
   to = "/brus/:splat"
   status = 301
 
+# Produktbilder til katalogen (src/data/katalog.ts) via samme domene, så de kan lagres som data-URL.
+[[redirects]]
+  from = "/logo/:id"
+  to = "https://bilder.ngdata.no/:id/meny/medium.jpg"
+  status = 200
+  force = true
+
 # Én side-app: alle undersider (/brus, /ol/KODE/tv …) går til index.html
 [[redirects]]
   from = "/*"
