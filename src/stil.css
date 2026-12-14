@@ -1,0 +1,31 @@
+:root {
+  color-scheme: dark;
+  --natt: #071a14;
+  --gran: #0f3b2c;
+  --gran-lys: #1c5a43;
+  --rod: #d93a33;
+  --rod-mork: #9c1f1a;
+  --gull: #f5c542;
+  --gull-mork: #b9861b;
+  --sno: #fffdf6;
+  --tekst-svak: rgba(255, 253, 246, 0.72);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--natt); color: var(--sno); }
+body {
+  font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+a { color: inherit; }
+
+/* Vinternatt: stjerner i flere lag oppå en mørk granskog-gradient. */
+:root {
+  --himmel:
+    radial-gradient(1.6px 1.6px at 12% 18%, rgba(255, 253, 246, 0.9) 50%, transparent 52%) 0 0 / 260px 260px,
+    radial-gradient(1.2px 1.2px at 68% 42%, rgba(255, 253, 246, 0.7) 50%, transparent 52%) 0 0 / 190px 190px,
+    radial-gradient(2px 2px at 40% 80%, rgba(247, 200, 67, 0.75) 50%, transparent 52%) 0 0 / 330px 330px,
+    radial-gradient(1px 1px at 88% 8%, rgba(255, 253, 246, 0.6) 50%, transparent 52%) 0 0 / 140px 140px,
+    radial-gradient(ellipse 120% 60% at 50% 115%, #1d5a44 0%, transparent 60%),
+    radial-gradient(ellipse at 50% -20%, #154a39 0%, #0b2a1f 45%, #05140f 100%);
+}

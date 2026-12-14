@@ -1,0 +1,28 @@
+{
+  "name": "Julebrustest",
+  "short_name": "Julebrus",
+  "start_url": "/brus",
+  "scope": "/brus",
+  "display": "standalone",
+  "background_color": "#071a14",
+  "theme_color": "#0b2a1f",
+  "lang": "nb",
+  "icons": [
+    {
+      "src": "/maskot/brus-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/maskot/brus-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/maskot/brus-maskert.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

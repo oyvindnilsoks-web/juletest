@@ -1,0 +1,28 @@
+{
+  "name": "Juleakevittest",
+  "short_name": "Akevitt",
+  "start_url": "/akevitt",
+  "scope": "/akevitt",
+  "display": "standalone",
+  "background_color": "#071a14",
+  "theme_color": "#0b2a1f",
+  "lang": "nb",
+  "icons": [
+    {
+      "src": "/maskot/akevitt-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/maskot/akevitt-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/maskot/akevitt-maskert.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

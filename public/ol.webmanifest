@@ -1,0 +1,28 @@
+{
+  "name": "Juleøltest",
+  "short_name": "Juleøl",
+  "start_url": "/ol",
+  "scope": "/ol",
+  "display": "standalone",
+  "background_color": "#071a14",
+  "theme_color": "#0b2a1f",
+  "lang": "nb",
+  "icons": [
+    {
+      "src": "/maskot/ol-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/maskot/ol-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/maskot/ol-maskert.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
