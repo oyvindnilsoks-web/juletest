@@ -12,7 +12,6 @@ export interface Utgave {
   stor: string // «Brus» (stor forbokstav, brukes i «Brus 3»)
   eksempel: string // plassholder når verten skriver navnet
   ikon: string
-  voksen: boolean // 18+
   farge: string // hovedfarge for utgaven
   ingress: string
 }
@@ -29,7 +28,6 @@ export const UTGAVER: Utgave[] = [
     stor: 'Brus',
     eksempel: 'F.eks. Mack julebrus',
     ikon: '🥤',
-    voksen: false,
     farge: '#e0413a',
     ingress: 'Blindtest av julebrus for hele familien.',
   },
@@ -44,9 +42,8 @@ export const UTGAVER: Utgave[] = [
     stor: 'Øl',
     eksempel: 'F.eks. Ringnes juleøl',
     ikon: '🍺',
-    voksen: true,
     farge: '#e8a33a',
-    ingress: 'Blindtest av juleøl for voksne.',
+    ingress: 'Blindtest av juleøl.',
   },
   {
     type: 'akevitt',
@@ -59,9 +56,8 @@ export const UTGAVER: Utgave[] = [
     stor: 'Akevitt',
     eksempel: 'F.eks. Gilde Juleakevitt',
     ikon: '🥃',
-    voksen: true,
     farge: '#d9b25c',
-    ingress: 'Blindtest av juleakevitt for voksne.',
+    ingress: 'Blindtest av juleakevitt.',
   },
 ]
 

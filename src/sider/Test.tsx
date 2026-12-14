@@ -200,15 +200,6 @@ export function Logo({ liten, bredde }: { liten?: boolean; bredde?: string }) {
   )
 }
 
-/** 18+ på øl og akevitt. */
-function Voksenmerke() {
-  return (
-    <p style={{ margin: 0, justifySelf: 'center', display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 14px', borderRadius: 999, background: ROD, boxShadow: '0 4px 0 #8f1a14', fontWeight: 800 }}>
-      <b style={{ font: '700 1.05rem/1 var(--font-display)' }}>18+</b> Bare for voksne. Drikk med måte.
-    </p>
-  )
-}
-
 function Start() {
   const [navn, setNavn] = useState('')
   const [passord, setPassord] = useState('')
@@ -240,7 +231,6 @@ function Start() {
         ← Alle juletestene
       </a>
       <Logo />
-      {U().voksen && <Voksenmerke />}
       <p style={{ textAlign: 'center', margin: 0, fontSize: '1.1rem', color: 'rgba(255,255,255,.85)' }}>
         {U().ingress} Smak, gi karakter fra 1 til 10, og se hvilken {U().en} som vinner. {U().ikon}🎄
       </p>
