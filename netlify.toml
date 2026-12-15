@@ -18,6 +18,13 @@
   status = 200
   force = true
 
+# Produktbilder fra Vinmonopolet (polstyrke-øl), bilde: 'vmp-<varenummer>'
+[[redirects]]
+  from = "/vmp/:fil"
+  to = "https://bilder.vinmonopolet.no/cache/300x300-0/:fil"
+  status = 200
+  force = true
+
 # Én side-app: alle undersider (/brus, /ol/KODE/tv …) går til index.html
 [[redirects]]
   from = "/*"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { KATALOG, katalogFor, sokKatalog } from './katalog'
+import { KATALOG, katalogFor, logoUrl, sokKatalog } from './katalog'
 
 describe('katalog', () => {
   it('har julebrus og juleøl, men ikke akevitt', () => {
@@ -19,8 +19,12 @@ describe('katalog', () => {
     for (const varer of Object.values(KATALOG)) for (const v of varer) expect(v.navn.length).toBeLessThanOrEqual(40)
   })
 
+  it('logoUrl peker til riktig bildekilde', () => {
+    expect(logoUrl('7044610871646')).toBe('/logo/7044610871646')
+    expect(logoUrl('vmp-21078802')).toBe('/vmp/21078802-1.jpg')
+  })
   it('bilde er et produktnummer', () => {
-    for (const varer of Object.values(KATALOG)) for (const v of varer) if (v.bilde) expect(v.bilde).toMatch(/^\d{8,14}$/)
+    for (const varer of Object.values(KATALOG)) for (const v of varer) if (v.bilde) expect(v.bilde).toMatch(/^(\d{8,14}|vmp-\d{5,9})$/)
   })
 
   it('søker i navn og fra, alle ord må treffe', () => {
