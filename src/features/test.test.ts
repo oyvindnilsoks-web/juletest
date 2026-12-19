@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   aktivRunde,
+  endringerForDel2,
+  erMed,
   dommere,
   fordeling,
   formatSnitt,
@@ -12,6 +14,7 @@ import {
   toppliste,
   venterPaa,
   type Tilstand,
+  type Deltaker,
 } from './test'
 
 function tilstand(): Tilstand {
@@ -100,5 +103,19 @@ describe('julebrus', () => {
     expect(formatSnitt(7.25)).toBe('7,3')
     expect(karakterFarge(1)).not.toBe(karakterFarge(10))
     expect(karakterFarge(15)).toBe(karakterFarge(10))
+  })
+})
+
+describe('del 2: med eller ikke med', () => {
+  const d = (id: number, med?: boolean, aktiv = true) => ({ id, navn: `D${id}`, aktiv, med }) as Deltaker
+  it('erMed regner manglende felt som med', () => {
+    expect(erMed(d(1))).toBe(true)
+    expect(erMed(d(2, true))).toBe(true)
+    expect(erMed(d(3, false))).toBe(false)
+  })
+  it('endringerForDel2 finner hvem som tas bort og tas med igjen', () => {
+    const liste = [d(1, true), d(2, true), d(3, false), d(4, false)]
+    expect(endringerForDel2(liste, new Set([1, 3]))).toEqual({ bort: [2], tilbake: [3] })
+    expect(endringerForDel2(liste, new Set([1, 2]))).toEqual({ bort: [], tilbake: [] })
   })
 })

@@ -54,6 +54,9 @@ create table if not exists public.tavla_brus_deltaker (
   opprettet timestamptz not null default now()
 );
 alter table public.tavla_brus_deltaker add column if not exists telefon boolean not null default true;
+-- med = false: verten har tatt deltakeren bort (f.eks. i del 2). Karakterene beholdes, men telles ikke med
+-- i snitt, statistikk eller arkiv før deltakeren eventuelt tas med igjen. Pause (aktiv = false) teller fortsatt.
+alter table public.tavla_brus_deltaker add column if not exists med boolean not null default true;
 create unique index if not exists tavla_brus_deltaker_navn on public.tavla_brus_deltaker (kode, lower(navn));
 
 create table if not exists public.tavla_brus_runde (
@@ -187,7 +190,7 @@ begin
     if not coalesce(p_fortsett, false) then
       return jsonb_build_object('ok', false, 'feil', 'navn_tatt');
     end if;
-    update public.tavla_brus_deltaker set aktiv = true, telefon = true where id = d.id;
+    update public.tavla_brus_deltaker set aktiv = true, med = true, telefon = true where id = d.id;
     perform public.tavla_brus_sjekk(upper(p_kode));
     return jsonb_build_object('ok', true, 'id', d.id, 'token', d.token, 'navn', d.navn);
   end if;
@@ -222,7 +225,7 @@ begin
     'start', t.opprettet,
     'avsluttet', t.avsluttet,
     'deltakere', coalesce((
-      select jsonb_agg(jsonb_build_object('id', d.id, 'navn', d.navn, 'aktiv', d.aktiv, 'telefon', d.telefon) order by d.id)
+      select jsonb_agg(jsonb_build_object('id', d.id, 'navn', d.navn, 'aktiv', d.aktiv, 'telefon', d.telefon, 'med', d.med) order by d.id)
         from public.tavla_brus_deltaker d where d.kode = t.kode), '[]'::jsonb),
     'runder', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -234,11 +237,16 @@ begin
                'bilde', case when r.avslort and t.avsluttet is not null then (
                           select (extract(epoch from b.oppdatert) * 1000)::bigint from public.tavla_brus_sort b
                            where b.kode = t.kode and lower(b.navn) = lower(r.navn) and b.bilde is not null) end,
+               -- Karakterer fra deltakere som er tatt bort (med = false), er ikke med i tilstanden.
                'stemt', coalesce((select jsonb_agg(s.deltaker order by s.deltaker)
-                                    from public.tavla_brus_stemme s where s.kode = t.kode and s.nr = r.nr), '[]'::jsonb),
+                                    from public.tavla_brus_stemme s
+                                    join public.tavla_brus_deltaker d on d.id = s.deltaker and d.med
+                                   where s.kode = t.kode and s.nr = r.nr), '[]'::jsonb),
                'stemmer', case when r.avslort then coalesce((
                              select jsonb_agg(jsonb_build_object('d', s.deltaker, 'k', s.karakter) order by s.deltaker)
-                               from public.tavla_brus_stemme s where s.kode = t.kode and s.nr = r.nr), '[]'::jsonb) end
+                               from public.tavla_brus_stemme s
+                               join public.tavla_brus_deltaker d on d.id = s.deltaker and d.med
+                              where s.kode = t.kode and s.nr = r.nr), '[]'::jsonb) end
              ) order by r.nr)
         from public.tavla_brus_runde r where r.kode = t.kode), '[]'::jsonb),
     'mine', coalesce((
@@ -341,7 +349,7 @@ begin
   if not found then
     return jsonb_build_object('ok', false, 'feil', 'ikke_vert');
   end if;
-  update public.tavla_brus_deltaker set aktiv = p_aktiv where kode = upper(p_kode) and id = p_id;
+  update public.tavla_brus_deltaker set aktiv = p_aktiv and med where kode = upper(p_kode) and id = p_id;
   perform public.tavla_brus_sjekk(upper(p_kode));
   return jsonb_build_object('ok', true);
 end;
@@ -355,6 +363,24 @@ grant execute on function public.tavla_brus_ny_runde(text, uuid, text) to anon, 
 grant execute on function public.tavla_brus_stem(text, uuid, integer, integer) to anon, authenticated;
 grant execute on function public.tavla_brus_avslor(text, uuid) to anon, authenticated;
 grant execute on function public.tavla_brus_sett_aktiv(text, uuid, bigint, boolean) to anon, authenticated;
+
+-- Verten tar en deltaker bort fra testen (p_med = false) eller med igjen (true), f.eks. før en del 2.
+-- Bortetatte stemmer ikke, og karakterene deres telles ikke med i snitt, statistikk eller arkiv.
+-- Virker også når testen er avsluttet, så verten kan velge hvem som er med før del 2 åpnes.
+create or replace function public.tavla_brus_sett_med(p_kode text, p_vert uuid, p_id bigint, p_med boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform 1 from public.tavla_brus_test where kode = upper(p_kode) and vert = p_vert for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'feil', 'ikke_vert');
+  end if;
+  update public.tavla_brus_deltaker set med = p_med, aktiv = p_med where kode = upper(p_kode) and id = p_id;
+  perform public.tavla_juletest_arkiver(upper(p_kode)); -- avsluttet test: arkivet følger med
+  perform public.tavla_brus_sjekk(upper(p_kode));
+  return jsonb_build_object('ok', true);
+end;
+$$;
+grant execute on function public.tavla_brus_sett_med(text, uuid, bigint, boolean) to anon, authenticated;
 
 -- Verten legger til en deltaker uten telefon (verten stemmer for vedkommende).
 create or replace function public.tavla_brus_vert_legg_til(p_kode text, p_vert uuid, p_navn text)
@@ -376,8 +402,15 @@ begin
   if (select count(*) from public.tavla_brus_deltaker where kode = upper(p_kode)) >= 40 then
     return jsonb_build_object('ok', false, 'feil', 'fullt');
   end if;
-  if exists (select 1 from public.tavla_brus_deltaker where kode = upper(p_kode) and lower(navn) = lower(v_navn)) then
-    return jsonb_build_object('ok', false, 'feil', 'navn_tatt');
+  select * into d from public.tavla_brus_deltaker where kode = upper(p_kode) and lower(navn) = lower(v_navn);
+  if found then
+    if d.med then
+      return jsonb_build_object('ok', false, 'feil', 'navn_tatt');
+    end if;
+    -- Var tatt bort: tas med igjen (som før, med eller uten telefon).
+    update public.tavla_brus_deltaker set med = true, aktiv = true where id = d.id;
+    perform public.tavla_brus_sjekk(upper(p_kode));
+    return jsonb_build_object('ok', true, 'id', d.id);
   end if;
   insert into public.tavla_brus_deltaker (kode, navn, telefon) values (upper(p_kode), v_navn, false) returning * into d;
   perform public.tavla_brus_sjekk(upper(p_kode));
@@ -451,12 +484,14 @@ begin
   delete from public.tavla_juletest_arkiv_test where kode = t.kode;
   insert into public.tavla_juletest_arkiv_test (kode, type, avsluttet, deltakere, runder)
   values (t.kode, t.type, t.avsluttet,
-          (select count(distinct s.deltaker) from public.tavla_brus_stemme s where s.kode = t.kode),
+          (select count(distinct s.deltaker) from public.tavla_brus_stemme s
+             join public.tavla_brus_deltaker d on d.id = s.deltaker and d.med where s.kode = t.kode),
           (select count(*) from public.tavla_brus_runde r where r.kode = t.kode));
   insert into public.tavla_juletest_arkiv_drikk (kode, nr, navn, antall, sum)
   select r.kode, r.nr, r.navn, count(s.karakter), sum(s.karakter)
     from public.tavla_brus_runde r
     join public.tavla_brus_stemme s on s.kode = r.kode and s.nr = r.nr
+    join public.tavla_brus_deltaker d on d.id = s.deltaker and d.med
    where r.kode = t.kode
    group by r.kode, r.nr, r.navn;
 end;
@@ -504,7 +539,7 @@ begin
   end if;
   select * into d from public.tavla_brus_deltaker where kode = t.kode and lower(navn) = lower(v_navn);
   if found then
-    update public.tavla_brus_deltaker set aktiv = true, telefon = true where id = d.id;
+    update public.tavla_brus_deltaker set aktiv = true, med = true, telefon = true where id = d.id;
   else
     if (select count(*) from public.tavla_brus_deltaker where kode = t.kode) >= 40 then
       return jsonb_build_object('ok', false, 'feil', 'fullt');
@@ -662,12 +697,13 @@ begin
         'oppdatert', t.oppdatert,
         'avsluttet', t.avsluttet is not null,
         'vert', (select d.navn from public.tavla_brus_deltaker d where d.kode = t.kode order by d.id limit 1),
-        'deltakere', (select count(*) from public.tavla_brus_deltaker d where d.kode = t.kode),
+        'deltakere', (select count(*) from public.tavla_brus_deltaker d where d.kode = t.kode and d.med),
         'runder', (select count(*) from public.tavla_brus_runde r where r.kode = t.kode),
         'vinner', (
           select jsonb_build_object('navn', r.navn, 'snitt', round(avg(s.karakter)::numeric, 1))
           from public.tavla_brus_runde r
           join public.tavla_brus_stemme s on s.kode = r.kode and s.nr = r.nr
+          join public.tavla_brus_deltaker dm on dm.id = s.deltaker and dm.med
           where r.kode = t.kode and r.avslort
           group by r.nr, r.navn
           order by avg(s.karakter) desc, r.nr

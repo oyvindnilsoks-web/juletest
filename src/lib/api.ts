@@ -159,6 +159,10 @@ export async function krympBilde(fil: File, maks = 720): Promise<string> {
 export const settAktiv = (kode: string, vert: string, id: number, aktiv: boolean) =>
   rpc<Svar>('tavla_brus_sett_aktiv', { p_kode: kode, p_vert: vert, p_id: id, p_aktiv: aktiv })
 
+/** Ta en deltaker bort fra testen (med = false) eller med igjen. Bortetatte telles ikke med i snittet. */
+export const settMed = (kode: string, vert: string, id: number, med: boolean) =>
+  rpc<Svar>('tavla_brus_sett_med', { p_kode: kode, p_vert: vert, p_id: id, p_med: med })
+
 // ---- Lokal lagring: hvem jeg er i hver test ----
 
 export interface MinPlass {

@@ -7,6 +7,7 @@ export interface Deltaker {
   navn: string
   aktiv: boolean
   telefon?: boolean // false: verten stemmer for deltakeren
+  med?: boolean // false: tatt bort av verten (f.eks. i del 2); karakterene telles ikke med
 }
 
 export interface Stemme {
@@ -82,7 +83,23 @@ export function sisteAvslorte(t: Tilstand): Runde | null {
 }
 
 export function aktiveDeltakere(t: Tilstand): Deltaker[] {
-  return t.deltakere.filter((d) => d.aktiv)
+  return t.deltakere.filter((d) => d.aktiv && erMed(d))
+}
+
+/** Med i testen (ikke tatt bort av verten). Eldre tilstander uten feltet regnes som med. */
+export function erMed(d: Deltaker): boolean {
+  return d.med !== false
+}
+
+/**
+ * Hvilke endringer som trengs for at akkurat de valgte er med (del 2).
+ * Gir id-ene som skal tas bort og id-ene som skal tas med igjen.
+ */
+export function endringerForDel2(deltakere: Deltaker[], valgt: Set<number>): { bort: number[]; tilbake: number[] } {
+  return {
+    bort: deltakere.filter((d) => erMed(d) && !valgt.has(d.id)).map((d) => d.id),
+    tilbake: deltakere.filter((d) => !erMed(d) && valgt.has(d.id)).map((d) => d.id),
+  }
 }
 
 /** Aktive deltakere som ikke har stemt i runden som pågår. */
