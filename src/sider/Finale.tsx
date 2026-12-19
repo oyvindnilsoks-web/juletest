@@ -2,7 +2,7 @@
 // All statistikk regnes ut i features/julebrusFinale.ts. Merk: Julebrus.tsx importerer denne fila, så
 // verdier derfra brukes bare inne i komponentene (ikke på modulnivå) for å unngå sirkulær lasting.
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { formatSnitt, karakterFarge, type Tilstand } from '../features/test'
+import { endringerForDel2, erMed, formatSnitt, karakterFarge, type Tilstand } from '../features/test'
 import { delingstekst, formatMinutter, sluttstatistikk, type BrusSlutt, type DommerSlutt } from '../features/finale'
 import { sti, U } from '../utgave'
 import * as api from '../lib/api'
@@ -366,6 +366,27 @@ function Handlinger({ t, plass, oppdater, tekst, erVert }: { t: Tilstand; plass:
   const [kopiert, setKopiert] = useState(false)
   const [feil, setFeil] = useState('')
   const [jobber, setJobber] = useState(false)
+  // Del 2: hvem som er med videre (huket av = med), og nye navn som legges til når testen åpnes
+  const [valgt, setValgt] = useState<Set<number>>(() => new Set(t.deltakere.filter(erMed).map((d) => d.id)))
+  const [nye, setNye] = useState<string[]>([])
+  const [nyttNavn, setNyttNavn] = useState('')
+  function veksle(id: number) {
+    setValgt((v) => {
+      const n = new Set(v)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  }
+  function leggTilNy() {
+    const n = nyttNavn.trim()
+    if (!n) return
+    const finnes = t.deltakere.some((d) => d.navn.toLowerCase() === n.toLowerCase() && erMed(d)) || nye.some((x) => x.toLowerCase() === n.toLowerCase())
+    if (finnes) return setFeil(`${n} er allerede med.`)
+    setFeil('')
+    setNye([...nye, n])
+    setNyttNavn('')
+  }
   async function del() {
     try {
       if (navigator.share) await navigator.share({ title: U().tittel, text: tekst })
@@ -381,8 +402,20 @@ function Handlinger({ t, plass, oppdater, tekst, erVert }: { t: Tilstand; plass:
     setJobber(true)
     setFeil('')
     try {
+      // 1) Ta bort / ta med igjen (går mens testen er avsluttet), 2) åpne, 3) legg til nye navn
+      const { bort, tilbake } = endringerForDel2(t.deltakere, valgt)
+      for (const id of [...bort, ...tilbake]) {
+        const r = await api.settMed(t.kode, plass.vert!, id, tilbake.includes(id))
+        if (!r.ok) return setFeil(feilmelding(r.feil))
+      }
       const s = await api.avslutt(t.kode, plass.vert!, false)
       if (!s.ok) return setFeil(feilmelding(s.feil))
+      const ikkeLagtTil: string[] = []
+      for (const navn of nye) {
+        const r = await api.vertLeggTil(t.kode, plass.vert!, navn).catch(() => null)
+        if (!r?.ok) ikkeLagtTil.push(navn)
+      }
+      if (ikkeLagtTil.length) setFeil(`Testen er åpnet, men disse ble ikke lagt til: ${ikkeLagtTil.join(', ')}. Prøv igjen under «Inviter».`)
       oppdater()
     } catch {
       setFeil(feilmelding(null))
@@ -406,11 +439,46 @@ function Handlinger({ t, plass, oppdater, tekst, erVert }: { t: Tilstand; plass:
         <div>
           <h2 style={{ ...h2, fontSize: '1.1rem' }}>🔁 Del 2?</h2>
           <p style={dempet}>
-            Åpne testen igjen for å servere flere {U().flere}. Alt som er smakt, telles med. Testen ligger lagret i 90 dager, så du kan også åpne den en annen dag med koden{' '}
+            Åpne testen igjen for å servere flere {U().flere}. Alt som er smakt, er med videre, men snittet og statistikken regnes bare ut fra karakterene til dem som er med. Testen ligger lagret i 90 dager, så du kan også åpne den en annen dag med koden{' '}
             <b style={{ color: GULL, letterSpacing: '.15em' }}>{t.kode}</b>.
           </p>
+          <h3 style={{ margin: '12px 0 6px', fontSize: '1rem' }}>Hvem er med i del 2?</h3>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {t.deltakere.map((d) => {
+              const med = valgt.has(d.id)
+              return (
+                <label key={d.id} style={{ ...chip, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, opacity: med ? 1 : 0.55 }}>
+                  <input type="checkbox" checked={med} onChange={() => veksle(d.id)} />
+                  {d.navn}
+                </label>
+              )
+            })}
+            {nye.map((n) => (
+              <span key={n} style={{ ...chip, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                ✨ {n}
+                <button onClick={() => setNye(nye.filter((x) => x !== n))} aria-label={`Fjern ${n}`} style={{ background: 'none', border: 0, color: '#fff', cursor: 'pointer', padding: 0 }}>
+                  ✕
+                </button>
+              </span>
+            ))}
+          </div>
+          <p style={{ ...dempet, fontSize: '.9rem' }}>Tar du bort noen, telles ikke karakterene deres med i snittet. De kan tas med igjen senere.</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+            <input
+              value={nyttNavn}
+              onChange={(e) => setNyttNavn(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && leggTilNy()}
+              placeholder="Ny deltaker (navn)"
+              maxLength={30}
+              style={{ flex: '1 1 160px', minWidth: 0, padding: '10px 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,.25)', background: 'rgba(255,255,255,.08)', color: '#fff', fontSize: '1rem' }}
+            />
+            <button onClick={leggTilNy} style={knapp('rgba(255,255,255,.12)', '#fff')}>
+              Legg til
+            </button>
+          </div>
+          <p style={{ ...dempet, fontSize: '.9rem', marginTop: 0 }}>Nye du legger til her, er med uten egen telefon (du stemmer for dem). Har de telefon, kan de heller skanne QR-koden når testen er åpnet.</p>
           <button onClick={aapne} disabled={jobber} style={knapp(GULL, '#3a2500')}>
-            {jobber ? 'Åpner …' : 'Åpne testen igjen'}
+            {jobber ? 'Åpner …' : `Åpne del 2 (${valgt.size + nye.length} med)`}
           </button>
         </div>
       ) : (

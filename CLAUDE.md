@@ -16,4 +16,5 @@ Blindtest-app (React + Vite + TypeScript), statisk på Netlify (juletest.netlify
 
 - Navnet på drikken skal ikke vises for andre enn verten før testen er avsluttet (håndheves i databasen).
 - Statistikken er anonym: aldri deltakernavn i arkivtabellene eller statistikkfunksjonen.
+- Deltakere kan settes på pause (`aktiv = false`: runden venter ikke, karakterene teller fortsatt) eller tas bort (`med = false`: karakterene telles ikke i snitt, statistikk og arkiv, men beholdes og teller igjen om personen tas med igjen). Filtreringen skjer i databasen (`tavla_brus_hent`, `tavla_juletest_arkiver`).
 - `npm test` og `npm run build` skal være grønne før push. Jobb i branch, PR til `main`.

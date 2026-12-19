@@ -7,6 +7,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import {
   aktivRunde,
   aktiveDeltakere,
+  erMed,
   brusNavn,
   dommere,
   fordeling,
@@ -879,6 +880,7 @@ function AktivRunde({ t, r, plass, skjult, oppdater }: { t: Tilstand; r: Runde; 
   useEffect(() => setValgt(lagret), [lagret])
   const meg = t.deltakere.find((d) => d.id === plass.id)
   const paPause = meg && !meg.aktiv
+  const tattBort = meg && !erMed(meg)
   const aktive = aktiveDeltakere(t)
   const antallStemt = aktive.filter((d) => r.stemt.includes(d.id)).length
 
@@ -923,7 +925,7 @@ function AktivRunde({ t, r, plass, skjult, oppdater }: { t: Tilstand; r: Runde; 
       )}
 
       {paPause ? (
-        <Feil>{feiltekster().ukjent_deltaker}</Feil>
+        <Feil>{tattBort ? 'Du er ikke med i denne delen av testen. Si fra til verten hvis du vil være med.' : feiltekster().ukjent_deltaker}</Feil>
       ) : (
         <Karakterknapper valgt={valgt} trykk={trykk} gi={gi} />
       )}
@@ -1048,7 +1050,7 @@ function StemForAndre({ t, r, plass, utenTlf, oppdater }: { t: Tilstand; r: Rund
 export function Deltakerliste({ t, runde }: { t: Tilstand; runde?: Runde }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
-      {t.deltakere.map((d, i) => {
+      {t.deltakere.filter(erMed).map((d, i) => {
         const stemt = runde?.stemt.includes(d.id)
         return (
           <span
@@ -1707,6 +1709,15 @@ function Inviter({ t, plass, oppdater }: { t: Tilstand; plass: api.MinPlass; opp
     await api.settAktiv(t.kode, plass.vert!, id, aktiv).catch(() => null)
     oppdater()
   }
+  async function settMed(id: number, med: boolean, navn: string) {
+    if (!med && !confirm(`Ta ${navn} bort fra testen? Karakterene til ${navn} telles ikke med i snittet før du tar ${navn} med igjen.`)) return
+    const s = await api.settMed(t.kode, plass.vert!, id, med).catch(() => null)
+    if (!s?.ok) setFeil(feilmelding(s?.feil))
+    oppdater()
+  }
+  const med = t.deltakere.filter(erMed)
+  const ikkeMed = t.deltakere.filter((d) => !erMed(d))
+  const liten: CSSProperties = { ...knapp('rgba(255,255,255,.12)', '#fff'), padding: '6px 12px', fontSize: '.9rem' }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }}>
       <section style={{ ...KORT, textAlign: 'center', display: 'grid', gap: 12, justifyItems: 'center' }}>
@@ -1737,22 +1748,46 @@ function Inviter({ t, plass, oppdater }: { t: Tilstand; plass: api.MinPlass; opp
         </h2>
         {erVert ? (
           <>
-            <p style={dempet}>Har noen gått fra bordet? Sett dem på pause, så venter ikke runden på dem. Karakterene deres beholdes.</p>
+            <p style={dempet}>
+              <b>Pause:</b> har noen gått fra bordet en stund, venter ikke runden på dem, og karakterene de har gitt, telles fortsatt med.{' '}
+              <b>Ta bort:</b> er noen ikke med i denne delen (f.eks. i del 2), telles karakterene deres ikke med i snittet og statistikken.
+            </p>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
-              {t.deltakere.map((d) => (
-                <li key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, ...chip, borderRadius: 14 }}>
+              {med.map((d) => (
+                <li key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', ...chip, borderRadius: 14 }}>
                   <span style={{ opacity: d.aktiv ? 1 : 0.5 }}>
                     {!d.aktiv ? '💤' : d.telefon === false ? '📵' : '🎄'} {d.navn}
                     {d.id === plass.id ? ' (deg)' : ''}
                   </span>
-                  {d.id !== plass.id && (
-                    <button onClick={() => veksle(d.id, !d.aktiv)} style={{ ...knapp('rgba(255,255,255,.12)', '#fff'), padding: '6px 12px', fontSize: '.9rem' }}>
-                      {d.aktiv ? 'Pause' : 'Ta med igjen'}
+                  <span style={{ display: 'flex', gap: 6 }}>
+                    {d.id !== plass.id && (
+                      <button onClick={() => veksle(d.id, !d.aktiv)} style={liten}>
+                        {d.aktiv ? 'Pause' : 'Ta med igjen'}
+                      </button>
+                    )}
+                    <button onClick={() => settMed(d.id, false, d.navn)} style={liten} aria-label={`Ta ${d.navn} bort fra testen`}>
+                      Ta bort
                     </button>
-                  )}
+                  </span>
                 </li>
               ))}
             </ul>
+            {ikkeMed.length > 0 && (
+              <>
+                <h3 style={{ margin: '18px 0 6px', fontSize: '1.05rem' }}>🚪 Ikke med nå ({ikkeMed.length})</h3>
+                <p style={dempet}>Karakterene deres er lagret, men telles ikke med. Tar du dem med igjen, telles de med på nytt.</p>
+                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+                  {ikkeMed.map((d) => (
+                    <li key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, ...chip, borderRadius: 14 }}>
+                      <span style={{ opacity: 0.6 }}>🚪 {d.navn}{d.id === plass.id ? ' (deg)' : ''}</span>
+                      <button onClick={() => settMed(d.id, true, d.navn)} style={liten}>
+                        Ta med igjen
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             <h3 style={{ margin: '18px 0 6px', fontSize: '1.05rem' }}>📵 Legg til noen uten telefon</h3>
             <p style={dempet}>Du gir karakter for dem under «Smak», og kan rette alle karakterer i tabellen under «Statistikk».</p>
             <form
@@ -1911,18 +1946,19 @@ export function AlleKarakterer({ t, plass, oppdater }: { t: Tilstand; plass: api
   const [rediger, setRediger] = useState<{ r: Runde; id: number } | null>(null)
   const erVert = !!plass.vert
   const avslorte = t.runder.filter((r) => r.avslort)
+  const deltakere = t.deltakere.filter(erMed)
   return (
     <>
         <section style={{ ...KORT, minWidth: 0 }}>
           <h2 style={h2}>🧾 Alle karakterer</h2>
           {erVert && <p style={dempet}>Trykk på en rute for å sette eller rette en karakter.</p>}
-          {t.deltakere.length > 3 && <p style={{ ...dempet, fontSize: '.85rem' }}>👉 Sveip sidelengs i tabellen for å se alle.</p>}
+          {deltakere.length > 3 && <p style={{ ...dempet, fontSize: '.85rem' }}>👉 Sveip sidelengs i tabellen for å se alle.</p>}
           <div style={{ overflowX: 'auto', maxWidth: '100%', WebkitOverflowScrolling: 'touch', overscrollBehaviorX: 'contain', touchAction: 'pan-x pan-y' } as CSSProperties}>
             <table style={{ borderCollapse: 'separate', borderSpacing: 4, minWidth: '100%', fontSize: '.95rem' }}>
               <thead>
                 <tr>
                   <th style={{ textAlign: 'left', padding: 4, position: 'sticky', left: 0, zIndex: 1, background: '#123d2d' }}>{U().stor}</th>
-                  {t.deltakere.map((d) => (
+                  {deltakere.map((d) => (
                     <th key={d.id} style={{ padding: 4, fontWeight: 700, whiteSpace: 'nowrap', maxWidth: 90, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {d.navn}
                     </th>
@@ -1933,7 +1969,7 @@ export function AlleKarakterer({ t, plass, oppdater }: { t: Tilstand; plass: api
                 {avslorte.map((r) => (
                   <tr key={r.nr}>
                     <td style={{ padding: '4px 8px 4px 4px', fontWeight: 700, whiteSpace: 'nowrap', position: 'sticky', left: 0, zIndex: 1, background: '#123d2d', maxWidth: '38vw', overflow: 'hidden', textOverflow: 'ellipsis' }}>{brusNavn(r)}</td>
-                    {t.deltakere.map((d) => {
+                    {deltakere.map((d) => {
                       const k = karakterFra(r, d.id)
                       return (
                         <td key={d.id} style={{ textAlign: 'center', padding: 0, minWidth: 34, borderRadius: 8, fontWeight: 800, background: k ? karakterFarge(k) : 'rgba(255,255,255,.05)', color: k ? '#fff' : 'rgba(255,255,255,.3)' }}>
